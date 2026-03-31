@@ -1,0 +1,1909 @@
+<!DOCTYPE html>
+<html lang="en">
+
+  <head>
+    <meta charset="UTF-8">
+    <title>Retro 3D Construction Kit</title>
+    
+
+  </head>
+    
+  <body>
+  <!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>3D Construction Kit Editor</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script type="importmap">
+        {
+            "imports": {
+                "three": "https://cdn.jsdelivr.net/npm/three@0.145.0/build/three.module.js",
+                "three/examples/jsm/controls/OrbitControls": "https://cdn.jsdelivr.net/npm/three@0.145.0/examples/jsm/controls/OrbitControls.js",
+                "three/examples/jsm/exporters/GLTFExporter": "https://cdn.jsdelivr.net/npm/three@0.145.0/examples/jsm/exporters/GLTFExporter.js",
+                "three/examples/jsm/utils/BufferGeometryUtils": "https://cdn.jsdelivr.net/npm/three@0.145.0/examples/jsm/utils/BufferGeometryUtils.js"
+            }
+        }
+    </script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=VT323&display=swap');
+        
+        body {
+            font-family: 'VT323', monospace;
+            overflow: hidden;
+            height: 100vh;
+        }
+
+        #canvas-container {
+            width: 100%;
+            height: 100%;
+            position: relative;
+            background-color: #000;
+        }
+
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+
+        .retro-panel {
+            border: 4px solid #333;
+            box-shadow: 8px 8px 0px 0px #1a1a1a;
+        }
+
+        .retro-button {
+            background-color: #eee;
+            color: #333;
+            border: 2px solid #333;
+            box-shadow: 2px 2px 0px 0px #1a1a1a;
+            transition: all 0.1s;
+        }
+
+        .retro-button:hover {
+            background-color: #fff;
+            box-shadow: 4px 4px 0px 0px #1a1a1a;
+        }
+
+        .retro-button:active {
+            box-shadow: none;
+            transform: translate(2px, 2px);
+        }
+
+        .retro-button:disabled {
+            background-color: #ccc;
+            color: #666;
+            border-color: #666;
+            box-shadow: none;
+            cursor: not-allowed;
+        }
+
+        .active-texture {
+            background-color: #66cc66 !important;
+            color: #1a1a1a;
+            font-weight: bold;
+        }
+
+        .active-tool {
+            background-color: #ffcc00 !important;
+            border-color: #cc9900 !important;
+            color: #000 !important;
+        }
+
+        #popup-toolbar {
+            transition: opacity 0.1s;
+        }
+        #popup-toolbar button {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.2rem;
+            line-height: 1;
+        }
+    </style>
+</head>
+<body class="bg-gray-700 flex">
+    
+    <!-- Left Control Panel -->
+    <div id="control-panel" class="w-1/4 max-w-xs p-4 bg-gray-200 text-gray-800 retro-panel flex flex-col space-y-4 h-full overflow-y-auto">
+        <h1 class="text-3xl font-bold border-b-4 border-gray-800 pb-2 mb-2 text-center">3D CK Editor</h1>
+        <p class="text-sm italic text-center text-gray-600">Freescape Engine Recreation</p>
+
+        <!-- Selection Status -->
+        <div class="space-y-2">
+            <h2 class="text-xl font-bold bg-gray-300 p-1 text-center">SELECTION</h2>
+            <button id="deselect-object-button" class="retro-button w-full py-2 bg-yellow-400 hover:bg-yellow-500 text-black font-bold">DESELECT OBJECT</button>
+            <p id="selection-instruction" class="text-sm bg-blue-300 p-1 rounded border-2 border-blue-700 text-center font-bold">In EDIT MODE, click any shape to select it.</p>
+            <p id="selected-info" class="text-sm bg-yellow-100 p-1 rounded border-2 border-yellow-500">Selected: <span id="selected-object-id">None</span></p>
+            <p id="parent-info" class="text-sm bg-yellow-100 p-1 rounded border-2 border-yellow-500">Parent: <span id="current-parent-id">Scene</span></p>
+        </div>
+
+        <!-- Tools -->
+        <div class="space-y-2">
+            <h2 class="text-xl font-bold bg-gray-300 p-1 text-center">TOOLS</h2>
+            <button id="toggle-snap" class="retro-button w-full py-2 font-bold mb-2">SNAP TO GRID: OFF</button>
+            
+            <button id="tool-stamp" class="retro-button w-full py-2 font-bold bg-green-300 hover:bg-green-400 mb-2">STAMP (Place Mode)</button>
+            
+            <div class="grid grid-cols-2 gap-2 mb-2">
+                <button id="tool-wall-drag" class="retro-button py-2 font-bold bg-orange-300 hover:bg-orange-400 text-xs">WALL DRAG</button>
+                <button id="tool-floor-drag" class="retro-button py-2 font-bold bg-teal-300 hover:bg-teal-400 text-xs">FLOOR DRAG</button>
+            </div>
+            
+            <div class="grid grid-cols-2 gap-2 mb-2">
+                <button id="tool-hollow" class="retro-button py-2 font-bold bg-purple-300 hover:bg-purple-400 text-xs">HOLLOW</button>
+                <button id="tool-auto-roof" class="retro-button py-2 font-bold bg-red-400 hover:bg-red-500 text-white text-xs">AUTO ROOF</button>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2 mb-2">
+                <button id="tool-door" class="retro-button py-2 font-bold bg-blue-300 hover:bg-blue-400 text-xs">CUT DOOR</button>
+                <button id="tool-window" class="retro-button py-2 font-bold bg-cyan-300 hover:bg-cyan-400 text-xs">CUT WINDOW</button>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2 mb-2">
+                <button id="tool-stairs" class="retro-button py-2 font-bold bg-gray-400 hover:bg-gray-500 text-white text-xs">GEN STAIRS</button>
+                <button id="tool-fence-drag" class="retro-button py-2 font-bold bg-amber-600 hover:bg-amber-700 text-white text-xs">FENCE DRAG</button>
+            </div>
+            
+            <p id="tool-instruction" class="text-xs italic text-center text-gray-600 mt-1">Select a tool to begin.</p>
+        </div>
+
+        <!-- Shape Library -->
+        <div class="space-y-2">
+            <h2 class="text-xl font-bold bg-gray-300 p-1 text-center">SHAPE LIBRARY</h2>
+            <div id="shape-library-buttons" class="grid grid-cols-2 gap-2">
+                <button data-shape="Cuboid" class="retro-button py-2">CUBOID</button>
+                <button data-shape="Sphere" class="retro-button py-2">SPHERE</button>
+                <button data-shape="Cylinder" class="retro-button py-2">CYLINDER</button>
+                <button data-shape="Torus" class="retro-button py-2">TORUS</button>
+                <button data-shape="Cone" class="retro-button py-2">CONE</button>
+                <button data-shape="Plane" class="retro-button py-2">PLANE</button>
+            </div>
+        </div>
+
+        <!-- Store Kit -->
+        <div class="space-y-2">
+            <h2 class="text-xl font-bold bg-gray-300 p-1 text-center">STORE KIT</h2>
+            <div id="store-kit-buttons" class="grid grid-cols-2 gap-2">
+                <button data-shape="Room" class="retro-button py-2 bg-orange-200 font-bold border-2 border-orange-800">ROOM</button>
+                <button data-shape="Wall" class="retro-button py-2 bg-orange-200">WALL</button>
+                <button data-shape="Rack" class="retro-button py-2 bg-orange-200">RACK</button>
+                <button data-shape="Mannequin" class="retro-button py-2 bg-orange-200">MANNEQUIN</button>
+                <button data-shape="Counter" class="retro-button py-2 bg-orange-200">COUNTER</button>
+            </div>
+        </div>
+
+        <!-- Edit Properties -->
+        <div id="edit-controls" class="space-y-4">
+            <h2 class="text-xl font-bold bg-gray-300 p-1 text-center">EDIT PROPERTIES</h2>
+            
+            <div class="space-y-1">
+                <label class="block text-lg">Local Position (X/Y/Z)</label>
+                <input type="number" id="pos-x" class="w-full p-1 border-2 border-gray-800" step="1">
+                <input type="number" id="pos-y" class="w-full p-1 border-2 border-gray-800" step="1">
+                <input type="number" id="pos-z" class="w-full p-1 border-2 border-gray-800" step="1">
+            </div>
+
+            <h2 class="text-xl font-bold bg-gray-300 p-1 text-center mt-4">ROTATION</h2>
+            <div class="space-y-2">
+                <label class="block text-lg">Pitch (X)</label>
+                <div class="grid grid-cols-3 gap-1">
+                    <input type="number" id="rot-x" class="col-span-1 p-1 border-2 border-gray-800" step="15">
+                    <button data-axis="x" data-dir="up" class="retro-button bg-green-300 font-bold">+</button>
+                    <button data-axis="x" data-dir="down" class="retro-button bg-red-300 font-bold">-</button>
+                </div>
+                <label class="block text-lg">Yaw (Y)</label>
+                <div class="grid grid-cols-3 gap-1">
+                    <input type="number" id="rot-y" class="col-span-1 p-1 border-2 border-gray-800" step="15">
+                    <button data-axis="y" data-dir="up" class="retro-button bg-green-300 font-bold">+</button>
+                    <button data-axis="y" data-dir="down" class="retro-button bg-red-300 font-bold">-</button>
+                </div>
+                <label class="block text-lg">Roll (Z)</label>
+                <div class="grid grid-cols-3 gap-1">
+                    <input type="number" id="rot-z" class="col-span-1 p-1 border-2 border-gray-800" step="15">
+                    <button data-axis="z" data-dir="up" class="retro-button bg-green-300 font-bold">+</button>
+                    <button data-axis="z" data-dir="down" class="retro-button bg-red-300 font-bold">-</button>
+                </div>
+            </div>
+
+            <h2 class="text-xl font-bold bg-gray-300 p-1 text-center mt-4">SCALE</h2>
+            <div class="space-y-2">
+                <label class="block text-lg">X / Y / Z</label>
+                <div class="grid grid-cols-3 gap-1">
+                    <button id="scale-x-up" class="retro-button bg-green-300 font-bold">X+</button>
+                    <button id="scale-y-up" class="retro-button bg-green-300 font-bold">Y+</button>
+                    <button id="scale-z-up" class="retro-button bg-green-300 font-bold">Z+</button>
+                </div>
+                <div class="grid grid-cols-3 gap-1">
+                    <button id="scale-x-down" class="retro-button bg-red-300 font-bold">X-</button>
+                    <button id="scale-y-down" class="retro-button bg-red-300 font-bold">Y-</button>
+                    <button id="scale-z-down" class="retro-button bg-red-300 font-bold">Z-</button>
+                </div>
+                <div class="grid grid-cols-3 gap-1 mt-1">
+                    <input type="number" id="scale-x" class="w-full p-1 border-2 border-gray-800" step="0.5">
+                    <input type="number" id="scale-y" class="w-full p-1 border-2 border-gray-800" step="0.5">
+                    <input type="number" id="scale-z" class="w-full p-1 border-2 border-gray-800" step="0.5">
+                </div>
+            </div>
+
+            <div class="space-y-1 mt-2">
+                <label class="block text-lg">Color</label>
+                <input type="color" id="color-picker" class="w-full h-10 border-2 border-gray-800">
+            </div>
+
+            <h2 class="text-xl font-bold bg-gray-300 p-1 text-center mt-4">TEXTURES</h2>
+            <div id="texture-controls" class="grid grid-cols-2 gap-2 text-sm">
+                <button data-texture="Solid" class="retro-button py-1">Solid Color</button>
+                <button data-texture="Checker" class="retro-button py-1">Checkerboard</button>
+                <button data-texture="Stripes" class="retro-button py-1">Stripes</button>
+                <button data-texture="Dots" class="retro-button py-1">Dots</button>
+            </div>
+
+            <button id="delete-object" class="retro-button w-full py-2 bg-red-400 text-white hover:bg-red-500 mt-4">DELETE OBJECT</button>
+            <button id="duplicate-object" class="retro-button w-full py-2 bg-orange-400 text-white hover:bg-orange-500 mt-2 font-bold">DUPLICATE OBJECT</button>
+            
+            <h2 class="text-xl font-bold bg-gray-300 p-1 text-center mt-4">MOVE</h2>
+            <div class="grid grid-cols-3 gap-1 text-sm">
+                <button id="move-forward" class="retro-button py-1 col-span-3">Fwd (-Z)</button>
+                <button id="move-left" class="retro-button py-1">Left</button>
+                <button id="move-right" class="retro-button py-1 col-span-2">Right</button>
+                <button id="move-back" class="retro-button py-1 col-span-3">Back (+Z)</button>
+                <button id="move-up" class="retro-button py-1 col-span-3 mt-2">Up</button>
+                <button id="move-down" class="retro-button py-1 col-span-3">Down</button>
+            </div>
+        </div>
+
+        <!-- Parenting -->
+        <div class="pt-4 border-t-4 border-gray-800">
+            <h2 class="text-xl font-bold bg-gray-300 p-1 text-center">PARENTING</h2>
+            <label for="parent-target-select" class="block text-lg mb-1">Select Parent:</label>
+            <select id="parent-target-select" class="w-full p-1 border-2 border-gray-800 mb-2"></select>
+            <button id="set-parent-button" class="retro-button w-full py-2 mt-2 bg-blue-400 hover:bg-blue-500 text-white font-bold" disabled>SET PARENT</button>
+            <button id="clear-parent-button" class="retro-button w-full py-2 mt-2 bg-gray-400 hover:bg-gray-500 text-white font-bold" disabled>CLEAR PARENT</button>
+        </div>
+
+        <!-- Animation -->
+        <div class="pt-4 border-t-4 border-gray-800">
+            <h2 class="text-xl font-bold bg-gray-300 p-1 text-center">ANIMATION</h2>
+            <select id="animation-target-select" class="w-full p-1 border-2 border-gray-800 mb-2"></select>
+            <p id="animation-status" class="text-lg font-bold text-center mt-1 text-red-600">STATUS: NONE</p>
+            <button id="toggle-animation" class="retro-button w-full py-2 mt-2 bg-yellow-400 hover:bg-yellow-500" disabled>START ANIMATION</button>
+        </div>
+
+        <!-- View Mode -->
+        <div class="pt-4 border-t-4 border-gray-800">
+            <h2 class="text-xl font-bold bg-gray-300 p-1 text-center">VIEW MODE</h2>
+            <p id="current-view-mode" class="text-lg font-bold text-center mt-1 text-green-600">EDIT MODE</p>
+            <button id="toggle-view-mode" class="retro-button w-full py-2 mt-2">Switch to Walk Mode</button>
+            <button id="reset-view-mode" class="retro-button w-full py-2 mt-2 bg-blue-300 hover:bg-blue-400">Reset View</button>
+            <p class="text-sm italic mt-1 text-gray-600">Use mouse to orbit/zoom in Edit Mode.</p>
+            <p id="walk-mode-instruction" class="text-sm italic text-red-700 mt-1 hidden font-bold">CLICK canvas to look!</p>
+        </div>
+
+        <!-- Export -->
+        <div class="pt-4 border-t-4 border-gray-800 flex-grow">
+            <h2 class="text-xl font-bold bg-gray-300 p-1 text-center">SYSTEM</h2>
+            <button id="save-scene-button" class="retro-button w-full py-2 mt-2 bg-blue-500 text-white hover:bg-blue-600 font-bold">SAVE SCENE (.json)</button>
+            <button id="load-scene-button" class="retro-button w-full py-2 mt-2 bg-blue-500 text-white hover:bg-blue-600 font-bold">LOAD SCENE (.json)</button>
+            <button id="export-gltf-button" class="retro-button w-full py-2 mt-2 bg-green-500 text-white hover:bg-green-600 font-bold">EXPORT SCENE (.gltf)</button>
+            <input type="file" id="load-file-input" style="display: none;" accept=".json">
+        </div>
+    </div>
+    
+    <!-- Canvas -->
+    <div id="canvas-container" class="flex-grow retro-panel bg-black relative overflow-hidden">
+        <!-- Floating Popup -->
+        <div id="popup-toolbar" class="hidden absolute bg-gray-300 border-4 border-double border-gray-800 p-1 shadow-[4px_4px_0px_0px_rgba(0,0,0,1)] flex gap-2 items-center" style="transform: translate(-50%, -150%); z-index: 50;">
+            <div class="flex gap-1 bg-gray-400 p-1 border border-gray-600">
+                <button id="pop-left" title="Left" class="retro-button w-8 h-8 font-bold text-lg">&larr;</button>
+                <button id="pop-fwd" title="Fwd" class="retro-button w-8 h-8 font-bold text-lg">&uarr;</button>
+                <button id="pop-back" title="Back" class="retro-button w-8 h-8 font-bold text-lg">&darr;</button>
+                <button id="pop-right" title="Right" class="retro-button w-8 h-8 font-bold text-lg">&rarr;</button>
+            </div>
+            <div class="flex flex-col gap-1 bg-gray-400 p-1 border border-gray-600">
+                <button id="pop-up" title="Up" class="retro-button w-8 h-4 flex items-center justify-center text-xs font-bold">UP</button>
+                <button id="pop-down" title="Down" class="retro-button w-8 h-4 flex items-center justify-center text-xs font-bold">DN</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Message Box -->
+    <div id="message-box" class="fixed top-4 right-4 bg-gray-900 text-white p-3 rounded-lg shadow-xl hidden transition-opacity duration-300" style="z-index: 1000; font-family: sans-serif;">
+        <span id="message-title" class="font-bold block"></span>
+        <span id="message-content" class="text-sm"></span>
+    </div>
+
+    <script type="module">
+        import * as THREE from 'three';
+        import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls';
+        import { GLTFExporter } from 'three/examples/jsm/exporters/GLTFExporter';
+        import * as BufferGeometryUtils from 'three/examples/jsm/utils/BufferGeometryUtils';
+
+        let scene, camera, renderer, controls, clock, raycaster;
+        let mouse = new THREE.Vector2();
+        
+        // DOM Elements - All referenced here, assigned in init()
+        let container, selectedIdSpan, currentParentIdSpan, selectionInstruction, deselectObjectButton;
+        let inputPosX, inputPosY, inputPosZ, inputRotX, inputRotY, inputRotZ;
+        let inputScaleX, inputScaleY, inputScaleZ, colorPicker, deleteButton, duplicateButton;
+        let textureButtons, shapeButtons, storeButtons, toggleModeButton, resetViewButton;
+        let currentModeDisplay, walkModeInstruction, exportGLTFButton, popupToolbar, toggleSnapButton;
+        let toolHollowButton, toolDoorButton, toolWindowButton, toolWallDragButton, toolFloorDragButton, toolStampButton, toolAutoRoofButton, toolStairsButton, toolFenceDragButton;
+        let scaleXUpButton, scaleXDownButton, scaleYUpButton, scaleYDownButton, scaleZUpButton, scaleZDownButton;
+        let rotationButtons, toggleAnimationButton, animationStatusDisplay, animationTargetSelect;
+        let parentTargetSelect, setParentButton, clearParentButton;
+        let moveForwardButton, moveBackButton, moveLeftButton, moveRightButton, moveUpButton, moveDownButton;
+        let popForward, popBack, popLeft, popRight, popUp, popDown;
+        let toolInstruction, saveSceneButton, loadSceneButton, loadFileInput;
+
+        let objects = []; 
+        let collidableObjects = []; 
+        let selectedObject = null; 
+        let selectionHelper = null; 
+        let currentTextureName = 'Solid'; 
+        let currentMode = 'Edit'; 
+        let isSnapEnabled = false;
+        
+        // Tool States
+        let isWallBuildingMode = false;
+        let isDraggingWall = false;
+        let wallStartPoint = new THREE.Vector3();
+        let ghostWall = null;
+
+        let isFloorBuildingMode = false;
+        let isDraggingFloor = false;
+        let floorStartPoint = new THREE.Vector3();
+        let ghostFloor = null;
+
+        let isFenceBuildingMode = false;
+        let isDraggingFence = false;
+        let fenceStartPoint = new THREE.Vector3();
+        let ghostFence = null;
+
+        let isStampMode = false;
+        let stampGhost = null;
+        let stampObjectType = null;
+
+        let animatedObject = null; 
+        let isAnimating = false; 
+        let pathTime = 0;
+        const pathSpeed = 0.5; 
+        const pathAmplitude = 8; 
+        
+        const MOVE_STEP = 1.0; 
+        const SCALE_STEP = 0.5; 
+        const ROTATION_STEP = 15; 
+        
+        let keyState = {}; 
+        let velocity = new THREE.Vector3();
+        const MOVE_SPEED = 20.0; 
+        const CAMERA_HEIGHT = 2.5; 
+        let isLooking = false; 
+        const LOOK_SENSITIVITY = 0.002; 
+
+        const GRID_SIZE = 50;
+        const GRID_DIVISIONS = 50;
+        const SELECTION_COLOR = 0x00FFFF; 
+        const DEFAULT_CAMERA_POSITION = new THREE.Vector3(20, CAMERA_HEIGHT, 20);
+        const DEFAULT_CONTROLS_TARGET = new THREE.Vector3(0, CAMERA_HEIGHT, 0);
+
+        function numberToHex(hex) { return '#' + ('000000' + hex.toString(16)).slice(-6); }
+        function toDegrees(radians) { return radians * (180 / Math.PI); }
+        function toRadians(degrees) { return degrees * (Math.PI / 180); }
+
+        function showMessageBox(title, content, duration = 3000) {
+            const box = document.getElementById('message-box');
+            if(box) {
+                document.getElementById('message-title').textContent = title;
+                document.getElementById('message-content').textContent = content;
+                box.classList.remove('hidden');
+                box.style.opacity = '1';
+                setTimeout(() => { box.style.opacity = '0'; setTimeout(() => { box.classList.add('hidden'); }, 300); }, duration);
+            }
+        }
+
+        function createCanvasTexture(type, colorInt) {
+            const canvas = document.createElement('canvas');
+            canvas.width = 64; canvas.height = 64;
+            const ctx = canvas.getContext('2d');
+            const primaryColor = numberToHex(colorInt);
+            const secondaryColor = numberToHex(Math.floor(colorInt * 0.7));
+            
+            if (type === 'Checker') {
+                for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) {
+                    ctx.fillStyle = (i + j) % 2 === 0 ? primaryColor : secondaryColor;
+                    ctx.fillRect(i * 16, j * 16, 16, 16);
+                }
+            } else if (type === 'Stripes') {
+                for (let i = 0; i < 8; i++) {
+                    ctx.fillStyle = i % 2 === 0 ? primaryColor : secondaryColor;
+                    ctx.fillRect(0, i * 8, 64, 8);
+                }
+            } else if (type === 'Dots') {
+                ctx.fillStyle = primaryColor; ctx.fillRect(0, 0, 64, 64); ctx.fillStyle = secondaryColor;
+                for (let i = 0; i < 8; i++) for (let j = 0; j < 8; j++) {
+                    ctx.beginPath(); ctx.arc(i * 8 + 4, j * 8 + 4, 3, 0, Math.PI * 2); ctx.fill();
+                }
+            }
+            const texture = new THREE.CanvasTexture(canvas);
+            texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
+            texture.repeat.set(5, 5); texture.needsUpdate = true;
+            return texture;
+        }
+
+        function getMaterialByName(textureName, colorInt) {
+            let map = textureName !== 'Solid' ? createCanvasTexture(textureName, colorInt) : null;
+            return new THREE.MeshPhongMaterial({ color: textureName === 'Solid' ? colorInt : 0xffffff, map: map, shininess: 0 });
+        }
+        
+        function updateSelectionInstruction() {
+            if (!selectionInstruction || !toolInstruction) return;
+            
+            toolInstruction.textContent = 'Select a tool to begin.';
+
+            if (currentMode === 'Walk') {
+                selectionInstruction.textContent = 'Disabled in Walk Mode.';
+                selectionInstruction.className = 'text-sm bg-gray-400 p-1 rounded border-2 border-gray-700 text-center font-bold';
+                setSelectionButtonsDisabled(true);
+                setToolsDisabled(true);
+            } else if (isWallBuildingMode || isFenceBuildingMode) {
+                selectionInstruction.textContent = 'DRAG ON GROUND to build. Press ESC to stop.';
+                selectionInstruction.className = 'text-sm bg-orange-300 p-1 rounded border-2 border-orange-700 text-center font-bold';
+                toolInstruction.textContent = 'Click and drag on the floor grid.';
+                setSelectionButtonsDisabled(true);
+            } else if (isFloorBuildingMode) {
+                selectionInstruction.textContent = 'DRAG ON GROUND to build floor. Press ESC to stop.';
+                selectionInstruction.className = 'text-sm bg-teal-300 p-1 rounded border-2 border-teal-700 text-center font-bold';
+                toolInstruction.textContent = 'Click and drag on the floor grid.';
+                setSelectionButtonsDisabled(true);
+            } else if (isStampMode) {
+                selectionInstruction.textContent = 'SELECT ITEM from library -> CLICK TO PLACE. Press R to rotate.';
+                selectionInstruction.className = 'text-sm bg-green-300 p-1 rounded border-2 border-green-700 text-center font-bold';
+                toolInstruction.textContent = stampObjectType ? `Placing: ${stampObjectType}` : 'Select an object from the library.';
+                setSelectionButtonsDisabled(true);
+            } else {
+                selectionInstruction.textContent = 'In EDIT MODE, click any shape to select it.';
+                selectionInstruction.className = 'text-sm bg-blue-300 p-1 rounded border-2 border-blue-700 text-center font-bold';
+                setSelectionButtonsDisabled(false);
+                setToolsDisabled(false);
+            }
+        }
+
+        function setSelectionButtonsDisabled(disabled) {
+            if(deselectObjectButton) deselectObjectButton.disabled = disabled;
+            if(duplicateButton) duplicateButton.disabled = disabled || !selectedObject;
+            if(deleteButton) deleteButton.disabled = disabled || !selectedObject;
+        }
+
+        function setToolsDisabled(disabled) {
+            if(toolHollowButton) toolHollowButton.disabled = disabled || (!disabled && !selectedObject);
+            if(toolDoorButton) toolDoorButton.disabled = disabled || (!disabled && !selectedObject);
+            if(toolWindowButton) toolWindowButton.disabled = disabled || (!disabled && !selectedObject);
+            if(toolAutoRoofButton) toolAutoRoofButton.disabled = disabled || (!disabled && !selectedObject);
+            if(toolStairsButton) toolStairsButton.disabled = disabled || (!disabled && !selectedObject);
+
+            if(toolWallDragButton) toolWallDragButton.disabled = disabled;
+            if(toolFloorDragButton) toolFloorDragButton.disabled = disabled;
+            if(toolStampButton) toolStampButton.disabled = disabled;
+            if(toolFenceDragButton) toolFenceDragButton.disabled = disabled;
+        }
+
+        function populateObjectSelects() {
+            [animationTargetSelect, parentTargetSelect].forEach(selectEl => {
+                if(!selectEl) return;
+                const isParentSelect = selectEl === parentTargetSelect;
+                selectEl.innerHTML = '';
+                const defaultOption = document.createElement('option');
+                defaultOption.value = '';
+                defaultOption.textContent = isParentSelect ? '--- Select Parent ---' : '--- Select Object ---';
+                selectEl.appendChild(defaultOption);
+                
+                let foundAnimated = false;
+                objects.forEach(obj => {
+                    if (isParentSelect && selectedObject && obj.uuid === selectedObject.uuid) return;
+                    const option = document.createElement('option');
+                    option.value = obj.uuid;
+                    option.textContent = obj.name;
+                    selectEl.appendChild(option);
+                    if (!isParentSelect && animatedObject && animatedObject.uuid === obj.uuid) { option.selected = true; foundAnimated = true; }
+                    if (isParentSelect && selectedObject && selectedObject.parent?.isObject3D && selectedObject.parent.uuid === obj.uuid) { option.selected = true; }
+                });
+                if (!isParentSelect && animatedObject && !foundAnimated) { animatedObject = null; isAnimating = false; }
+            });
+            updateAnimationStatusUI();
+        }
+
+        function updateAnimationStatusUI() {
+            if(!animationStatusDisplay || !toggleAnimationButton) return;
+            if (!animatedObject) {
+                animationStatusDisplay.textContent = 'STATUS: NONE';
+                animationStatusDisplay.classList.replace('text-green-600', 'text-red-600');
+                animationStatusDisplay.classList.remove('text-yellow-600');
+                toggleAnimationButton.textContent = 'START ANIMATION';
+                toggleAnimationButton.className = "retro-button w-full py-2 mt-2 bg-yellow-400 hover:bg-yellow-500";
+                toggleAnimationButton.disabled = true;
+            } else {
+                toggleAnimationButton.disabled = false;
+                if (isAnimating) {
+                    toggleAnimationButton.textContent = 'STOP ANIMATION';
+                    toggleAnimationButton.className = "retro-button w-full py-2 mt-2 bg-red-400 hover:bg-red-500 text-white";
+                    animationStatusDisplay.textContent = `STATUS: MOVING (${animatedObject.name})`;
+                    animationStatusDisplay.classList.replace('text-red-600', 'text-green-600');
+                } else {
+                    toggleAnimationButton.textContent = 'START ANIMATION';
+                    toggleAnimationButton.className = "retro-button w-full py-2 mt-2 bg-yellow-400 hover:bg-yellow-500";
+                    animationStatusDisplay.textContent = `STATUS: TARGET SET (${animatedObject.name})`;
+                    animationStatusDisplay.classList.replace('text-red-600', 'text-yellow-600');
+                }
+            }
+        }
+        
+        function updateUIControls() {
+            const isEditMode = currentMode === 'Edit';
+            const isBuilding = isWallBuildingMode || isFloorBuildingMode || isStampMode || isFenceBuildingMode;
+            
+            if(document.getElementById('edit-controls')) {
+                const pointerEvents = (isEditMode && !isBuilding) ? 'auto' : 'none';
+                const opacity = (isEditMode && !isBuilding) ? '1' : '0.4';
+                document.getElementById('edit-controls').style.pointerEvents = pointerEvents;
+                document.getElementById('edit-controls').style.opacity = opacity;
+            }
+            if(resetViewButton) resetViewButton.disabled = !isEditMode; 
+            populateObjectSelects(); 
+
+            if (selectedObject) {
+                if(inputPosX) inputPosX.value = selectedObject.position.x.toFixed(1);
+                if(inputPosY) inputPosY.value = selectedObject.position.y.toFixed(1);
+                if(inputPosZ) inputPosZ.value = selectedObject.position.z.toFixed(1);
+                if(inputRotX) inputRotX.value = toDegrees(selectedObject.rotation.x).toFixed(1);
+                if(inputRotY) inputRotY.value = toDegrees(selectedObject.rotation.y).toFixed(1);
+                if(inputRotZ) inputRotZ.value = toDegrees(selectedObject.rotation.z).toFixed(1);
+                if(inputScaleX) inputScaleX.value = selectedObject.scale.x.toFixed(1);
+                if(inputScaleY) inputScaleY.value = selectedObject.scale.y.toFixed(1);
+                if(inputScaleZ) inputScaleZ.value = selectedObject.scale.z.toFixed(1);
+                const hexColor = selectedObject.userData.originalColor !== undefined ? selectedObject.userData.originalColor : 0xffffff;
+                if(colorPicker) colorPicker.value = numberToHex(hexColor);
+                if(selectedIdSpan) {
+                    selectedIdSpan.textContent = selectedObject.name;
+                    selectedIdSpan.parentElement.classList.replace('bg-yellow-100', 'bg-green-300');
+                }
+                const parentName = selectedObject.parent?.isObject3D && selectedObject.parent !== scene ? selectedObject.parent.name : 'Scene';
+                if(currentParentIdSpan) currentParentIdSpan.textContent = parentName;
+                if(clearParentButton) clearParentButton.disabled = (parentName === 'Scene');
+                if(setParentButton && parentTargetSelect) setParentButton.disabled = (parentTargetSelect.value === '' || parentTargetSelect.value === selectedObject.uuid);
+                
+                updateTextureButtonStyles(selectedObject.userData.textureName || 'Solid');
+                if(duplicateButton) duplicateButton.disabled = false;
+                if(deleteButton) deleteButton.disabled = false;
+                if(scaleXUpButton) scaleXUpButton.disabled = false;
+                if(toolHollowButton) toolHollowButton.disabled = false;
+                if(toolDoorButton) toolDoorButton.disabled = false;
+                if(toolWindowButton) toolWindowButton.disabled = false;
+                if(toolAutoRoofButton) toolAutoRoofButton.disabled = false;
+                if(toolStairsButton) toolStairsButton.disabled = false;
+                if(rotationButtons) rotationButtons.forEach(btn => btn.disabled = false);
+            } else {
+                [inputPosX, inputPosY, inputPosZ, inputRotX, inputRotY, inputRotZ, inputScaleX, inputScaleY, inputScaleZ].forEach(input => { if(input) input.value = ''; });
+                if(colorPicker) colorPicker.value = '#ffffff';
+                if(selectedIdSpan) {
+                    selectedIdSpan.textContent = 'None';
+                    selectedIdSpan.parentElement.classList.replace('bg-green-300', 'bg-yellow-100');
+                }
+                if(currentParentIdSpan) currentParentIdSpan.textContent = 'N/A';
+                if(clearParentButton) clearParentButton.disabled = true; 
+                if(setParentButton) setParentButton.disabled = true;
+                updateTextureButtonStyles(currentTextureName);
+                if(duplicateButton) duplicateButton.disabled = true;
+                if(deleteButton) deleteButton.disabled = true;
+                if(scaleXUpButton) scaleXUpButton.disabled = true;
+                if(toolHollowButton) toolHollowButton.disabled = true;
+                if(toolDoorButton) toolDoorButton.disabled = true;
+                if(toolWindowButton) toolWindowButton.disabled = true;
+                if(toolAutoRoofButton) toolAutoRoofButton.disabled = true;
+                if(toolStairsButton) toolStairsButton.disabled = true;
+                if(rotationButtons) rotationButtons.forEach(btn => btn.disabled = true);
+            }
+            updateAnimationStatusUI();
+            updateSelectionInstruction(); 
+        }
+
+        function updateTextureButtonStyles(name) {
+            if(!textureButtons) return;
+            textureButtons.forEach(btn => {
+                btn.classList.toggle('active-texture', btn.getAttribute('data-texture') === name);
+            });
+        }
+
+        function changeObjectTexture(object, textureName) {
+            if (!object) return;
+            const colorInt = object.userData.originalColor !== undefined ? object.userData.originalColor : 0xffffff;
+            object.userData.textureName = textureName;
+            object.material = getMaterialByName(textureName, colorInt);
+            const temp = selectedObject; setSelectedObject(null); setSelectedObject(temp);
+            updateUIControls();
+        }
+
+        function setSelectedObject(object) {
+            if (currentMode === 'Walk' || isWallBuildingMode || isFloorBuildingMode || isStampMode || isFenceBuildingMode) return;
+            if (selectionHelper) { scene.remove(selectionHelper); selectionHelper = null; }
+            selectedObject = object;
+            if (selectedObject) {
+                if (selectedObject.userData.originalColor === undefined) selectedObject.userData.originalColor = selectedObject.material.color.getHex();
+                if (selectedObject.userData.textureName === undefined) selectedObject.userData.textureName = 'Solid';
+                selectionHelper = new THREE.BoxHelper(selectedObject, SELECTION_COLOR);
+                scene.add(selectionHelper);
+                currentTextureName = selectedObject.userData.textureName;
+                if(popupToolbar) popupToolbar.classList.remove('hidden');
+            } else {
+                updateTextureButtonStyles(currentTextureName);
+                if(popupToolbar) popupToolbar.classList.add('hidden');
+            }
+            updateUIControls();
+        }
+        
+        function updatePopupPosition() {
+            if (!selectedObject || !popupToolbar) return;
+            const vector = new THREE.Vector3();
+            selectedObject.getWorldPosition(vector);
+            vector.project(camera);
+            const x = (vector.x * .5 + .5) * container.clientWidth;
+            const y = -(vector.y * .5 - .5) * container.clientHeight;
+            popupToolbar.style.left = `${x}px`;
+            popupToolbar.style.top = `${y}px`;
+        }
+
+        function resetCameraView() {
+            camera.position.copy(DEFAULT_CAMERA_POSITION);
+            camera.rotation.set(0, 0, 0); 
+            controls.target.copy(DEFAULT_CONTROLS_TARGET);
+            controls.update();
+        }
+
+        function toggleViewMode() {
+            if (currentMode === 'Edit') {
+                currentMode = 'Walk'; controls.enabled = false;
+                camera.position.set(camera.position.x, CAMERA_HEIGHT, camera.position.z);
+                renderer.domElement.requestPointerLock();
+                setSelectedObject(null);
+                if(currentModeDisplay) {
+                    currentModeDisplay.textContent = 'WALK MODE';
+                    currentModeDisplay.classList.replace('text-green-600', 'text-red-600');
+                }
+                if(toggleModeButton) toggleModeButton.textContent = 'Switch to Edit Mode';
+                if(walkModeInstruction) walkModeInstruction.classList.remove('hidden'); 
+            } else {
+                currentMode = 'Edit'; controls.enabled = true;
+                document.exitPointerLock();
+                resetCameraView(); 
+                if(currentModeDisplay) {
+                    currentModeDisplay.textContent = 'EDIT MODE';
+                    currentModeDisplay.classList.replace('text-red-600', 'text-green-600');
+                }
+                if(toggleModeButton) toggleModeButton.textContent = 'Switch to Walk Mode';
+                if(walkModeInstruction) walkModeInstruction.classList.add('hidden'); 
+            }
+            updateUIControls();
+        }
+
+        function applySnapToVal(val) {
+            return isSnapEnabled ? Math.round(val) : val;
+        }
+
+        function clearAllTools() {
+            if(isWallBuildingMode) toggleWallBuildMode();
+            if(isFloorBuildingMode) toggleFloorBuildMode();
+            if(isStampMode) toggleStampMode();
+            if(isFenceBuildingMode) toggleFenceBuildMode();
+        }
+
+        // --- Save and Load Scene (JSON) ---
+        function saveSceneToJSON() {
+            const data = objects.map(obj => ({
+                type: obj.userData.type,
+                name: obj.name,
+                position: obj.position.toArray(),
+                rotation: obj.rotation.toArray(),
+                scale: obj.scale.toArray(),
+                color: obj.userData.originalColor,
+                texture: obj.userData.textureName,
+                parentId: (obj.parent && obj.parent !== scene) ? obj.parent.uuid : null,
+                uuid: obj.uuid 
+            }));
+
+            const json = JSON.stringify(data, null, 2);
+            const blob = new Blob([json], { type: 'application/json' });
+            const link = document.createElement('a');
+            link.href = URL.createObjectURL(blob);
+            link.download = 'scene.json';
+            link.click();
+            showMessageBox("Scene Saved", "Downloaded scene.json", 2000);
+        }
+
+        function loadSceneFromJSON(file) {
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    const data = JSON.parse(e.target.result);
+                    
+                    setSelectedObject(null);
+                    for (let i = objects.length - 1; i >= 0; i--) {
+                        const obj = objects[i];
+                        obj.parent.remove(obj);
+                    }
+                    objects = [];
+                    collidableObjects = collidableObjects.filter(o => o.name === "Ground Plane"); 
+                    
+                    const idMap = {}; 
+                    
+                    data.forEach(item => {
+                        const config = getObjectConfig(item.type);
+                        const material = getMaterialByName(item.texture, item.color);
+                        
+                        const mesh = new THREE.Mesh(config.geometry, material);
+                        mesh.position.fromArray(item.position);
+                        mesh.rotation.fromArray(item.rotation);
+                        mesh.scale.fromArray(item.scale);
+                        mesh.name = item.name;
+                        mesh.userData.type = item.type;
+                        mesh.userData.originalColor = item.color;
+                        mesh.userData.textureName = item.texture;
+                        
+                        idMap[item.uuid] = mesh;
+                        
+                        scene.add(mesh);
+                        objects.push(mesh);
+                        collidableObjects.push(mesh);
+                    });
+
+                    data.forEach(item => {
+                        if (item.parentId) {
+                            const child = idMap[item.uuid];
+                            const parent = idMap[item.parentId];
+                            if (child && parent) {
+                                scene.remove(child); 
+                                parent.add(child);   
+                            }
+                        }
+                    });
+
+                    populateObjectSelects();
+                    showMessageBox("Scene Loaded", "Scene restored successfully.", 2000);
+
+                } catch (err) {
+                    console.error(err);
+                    showMessageBox("Load Failed", "Error parsing JSON file.", 3000);
+                }
+            };
+            reader.readAsText(file);
+        }
+
+        // --- Stamp Tool (Place Mode) Logic ---
+        function toggleStampMode() {
+            isStampMode = !isStampMode;
+            if(isStampMode) {
+                if(isWallBuildingMode) toggleWallBuildMode();
+                if(isFloorBuildingMode) toggleFloorBuildMode();
+                if(isFenceBuildingMode) toggleFenceBuildMode();
+
+                setSelectedObject(null);
+                toolStampButton.classList.add('active-tool');
+                document.body.style.cursor = 'cell';
+            } else {
+                toolStampButton.classList.remove('active-tool');
+                document.body.style.cursor = 'default';
+                removeStampGhost();
+            }
+            updateUIControls();
+        }
+
+        function setStampGhost(type) {
+            if(!isStampMode) return;
+            removeStampGhost();
+            stampObjectType = type;
+            
+            const config = getObjectConfig(type);
+            const material = new THREE.MeshBasicMaterial({ color: 0x00ff00, transparent: true, opacity: 0.5, wireframe: true });
+            stampGhost = new THREE.Mesh(config.geometry, material);
+            stampGhost.scale.copy(config.scale);
+            stampGhost.position.set(0, -1000, 0); 
+            
+            scene.add(stampGhost);
+            updateUIControls(); 
+        }
+
+        function removeStampGhost() {
+            if(stampGhost) {
+                scene.remove(stampGhost);
+                stampGhost = null;
+            }
+            stampObjectType = null;
+        }
+
+        function handleStampMouseMove(e) {
+            if(!isStampMode || !stampGhost) return;
+            
+            mouse.x = (e.offsetX / container.clientWidth) * 2 - 1; 
+            mouse.y = -(e.offsetY / container.clientHeight) * 2 + 1;
+            raycaster.setFromCamera(mouse, camera);
+            const intersects = raycaster.intersectObjects(collidableObjects.filter(o => o.name === "Ground Plane"), false);
+            
+            if(intersects.length > 0) {
+                const point = intersects[0].point;
+                const x = applySnapToVal(point.x);
+                const z = applySnapToVal(point.z);
+                const config = getObjectConfig(stampObjectType);
+                const y = config.position.y; 
+                stampGhost.position.set(x, y, z);
+            }
+        }
+
+        function handleStampClick(e) {
+            if(!isStampMode || !stampGhost) return;
+            
+            const config = getObjectConfig(stampObjectType);
+            const name = getNextObjectName(stampObjectType);
+            const material = getMaterialByName(config.textureName, config.color);
+            const mesh = new THREE.Mesh(config.geometry, material);
+            
+            mesh.position.copy(stampGhost.position);
+            mesh.rotation.copy(stampGhost.rotation);
+            mesh.scale.copy(stampGhost.scale);
+            
+            mesh.name = name;
+            mesh.userData.type = stampObjectType;
+            mesh.userData.originalColor = config.color;
+            mesh.userData.textureName = config.textureName;
+
+            scene.add(mesh);
+            objects.push(mesh);
+            collidableObjects.push(mesh);
+        }
+
+        // --- Wall Drag Tool Logic ---
+        function toggleWallBuildMode() {
+            isWallBuildingMode = !isWallBuildingMode;
+            if(isWallBuildingMode) {
+                if(isFloorBuildingMode) toggleFloorBuildMode();
+                if(isStampMode) toggleStampMode();
+                if(isFenceBuildingMode) toggleFenceBuildMode();
+                
+                setSelectedObject(null);
+                toolWallDragButton.classList.add('active-tool');
+                controls.enabled = false;
+                document.body.style.cursor = 'crosshair';
+            } else {
+                toolWallDragButton.classList.remove('active-tool');
+                controls.enabled = true;
+                document.body.style.cursor = 'default';
+                if(ghostWall) { scene.remove(ghostWall); ghostWall = null; }
+                isDraggingWall = false;
+            }
+            updateUIControls();
+        }
+
+        function handleWallDragStart(e) {
+            if(!isWallBuildingMode || currentMode !== 'Edit') return;
+            mouse.x = (e.offsetX / container.clientWidth) * 2 - 1; mouse.y = -(e.offsetY / container.clientHeight) * 2 + 1;
+            raycaster.setFromCamera(mouse, camera);
+            const intersects = raycaster.intersectObjects(collidableObjects.filter(o => o.name === "Ground Plane"), false);
+            if(intersects.length > 0) {
+                isDraggingWall = true;
+                const point = intersects[0].point;
+                wallStartPoint.set(applySnapToVal(point.x), 2, applySnapToVal(point.z));
+                const geo = new THREE.BoxGeometry(1, 4, 0.5);
+                const mat = new THREE.MeshBasicMaterial({ color: 0x00ff00, transparent: true, opacity: 0.5 });
+                ghostWall = new THREE.Mesh(geo, mat);
+                ghostWall.position.copy(wallStartPoint);
+                scene.add(ghostWall);
+            }
+        }
+
+        function handleWallDragMove(e) {
+            if(!isWallBuildingMode || !isDraggingWall || !ghostWall) return;
+            mouse.x = (e.offsetX / container.clientWidth) * 2 - 1; mouse.y = -(e.offsetY / container.clientHeight) * 2 + 1;
+            raycaster.setFromCamera(mouse, camera);
+            const intersects = raycaster.intersectObjects(collidableObjects.filter(o => o.name === "Ground Plane"), false);
+            if(intersects.length > 0) {
+                const point = intersects[0].point;
+                const currentEnd = new THREE.Vector3(applySnapToVal(point.x), 2, applySnapToVal(point.z));
+                const deltaX = currentEnd.x - wallStartPoint.x;
+                const deltaZ = currentEnd.z - wallStartPoint.z;
+                const length = Math.sqrt(deltaX*deltaX + deltaZ*deltaZ);
+                const angle = Math.atan2(deltaZ, deltaX);
+                if(length > 0.1) {
+                    ghostWall.scale.set(length, 1, 1);
+                    ghostWall.rotation.y = -angle;
+                    ghostWall.position.x = (wallStartPoint.x + currentEnd.x) / 2;
+                    ghostWall.position.z = (wallStartPoint.z + currentEnd.z) / 2;
+                }
+            }
+        }
+
+        function handleWallDragEnd(e) {
+            if(!isWallBuildingMode || !isDraggingWall || !ghostWall) return;
+            const geo = new THREE.BoxGeometry(1, 1, 1);
+            const mat = getMaterialByName('Solid', 0xdddddd);
+            const wall = new THREE.Mesh(geo, mat);
+            wall.position.copy(ghostWall.position);
+            wall.rotation.copy(ghostWall.rotation);
+            wall.scale.set(ghostWall.scale.x, 4, 0.5);
+            wall.name = getNextObjectName('Wall');
+            wall.userData.type = 'Wall';
+            wall.userData.originalColor = 0xdddddd;
+            wall.userData.textureName = 'Solid';
+            scene.add(wall); objects.push(wall); collidableObjects.push(wall);
+            scene.remove(ghostWall); ghostWall = null; isDraggingWall = false;
+        }
+
+        // --- Fence Drag Tool Logic ---
+        function toggleFenceBuildMode() {
+            isFenceBuildingMode = !isFenceBuildingMode;
+            if(isFenceBuildingMode) {
+                if(isFloorBuildingMode) toggleFloorBuildMode();
+                if(isStampMode) toggleStampMode();
+                if(isWallBuildingMode) toggleWallBuildMode();
+
+                setSelectedObject(null);
+                toolFenceDragButton.classList.add('active-tool');
+                controls.enabled = false; 
+                document.body.style.cursor = 'crosshair';
+            } else {
+                toolFenceDragButton.classList.remove('active-tool');
+                controls.enabled = true;
+                document.body.style.cursor = 'default';
+                if(ghostFence) { scene.remove(ghostFence); ghostFence = null; }
+                isDraggingFence = false;
+            }
+            updateUIControls();
+        }
+
+        function createFenceGeometry(length) {
+            const height = 1.2;
+            const postRadius = 0.1;
+            const railRadius = 0.05;
+            const spacing = 2.0;
+            
+            const numPosts = Math.max(2, Math.ceil(length / spacing) + 1);
+            const actualSpacing = length / (numPosts - 1);
+            
+            const geoms = [];
+            
+            const postGeo = new THREE.CylinderGeometry(postRadius, postRadius, height);
+            postGeo.translate(0, height/2, 0); 
+            
+            for(let i=0; i<numPosts; i++) {
+                const p = postGeo.clone();
+                const x = -length/2 + (i * actualSpacing);
+                p.translate(x, 0, 0);
+                geoms.push(p);
+            }
+            
+            const railGeo = new THREE.BoxGeometry(length, railRadius*2, railRadius*2);
+            
+            const topRail = railGeo.clone();
+            topRail.translate(0, height - 0.1, 0);
+            geoms.push(topRail);
+            
+            const botRail = railGeo.clone();
+            botRail.translate(0, height * 0.4, 0);
+            geoms.push(botRail);
+            
+            return BufferGeometryUtils.mergeBufferGeometries(geoms);
+        }
+
+        function handleFenceDragStart(e) {
+            if(!isFenceBuildingMode || currentMode !== 'Edit') return;
+            mouse.x = (e.offsetX / container.clientWidth) * 2 - 1; mouse.y = -(e.offsetY / container.clientHeight) * 2 + 1;
+            raycaster.setFromCamera(mouse, camera);
+            const intersects = raycaster.intersectObjects(collidableObjects.filter(o => o.name === "Ground Plane"), false);
+            if(intersects.length > 0) {
+                isDraggingFence = true;
+                const point = intersects[0].point;
+                fenceStartPoint.set(applySnapToVal(point.x), 0, applySnapToVal(point.z));
+                // Using simple box as drag ghost
+                const geo = new THREE.BoxGeometry(1, 1.2, 0.2);
+                const mat = new THREE.MeshBasicMaterial({ color: 0xffaa00, transparent: true, opacity: 0.5 });
+                ghostFence = new THREE.Mesh(geo, mat);
+                ghostFence.position.copy(fenceStartPoint);
+                ghostFence.position.y = 0.6; // half height
+                scene.add(ghostFence);
+            }
+        }
+
+        function handleFenceDragMove(e) {
+            if(!isFenceBuildingMode || !isDraggingFence || !ghostFence) return;
+            mouse.x = (e.offsetX / container.clientWidth) * 2 - 1; mouse.y = -(e.offsetY / container.clientHeight) * 2 + 1;
+            raycaster.setFromCamera(mouse, camera);
+            const intersects = raycaster.intersectObjects(collidableObjects.filter(o => o.name === "Ground Plane"), false);
+            if(intersects.length > 0) {
+                const point = intersects[0].point;
+                const currentEnd = new THREE.Vector3(applySnapToVal(point.x), 0, applySnapToVal(point.z));
+                const deltaX = currentEnd.x - fenceStartPoint.x;
+                const deltaZ = currentEnd.z - fenceStartPoint.z;
+                const length = Math.sqrt(deltaX*deltaX + deltaZ*deltaZ);
+                const angle = Math.atan2(deltaZ, deltaX);
+                if(length > 0.1) {
+                    ghostFence.scale.set(length, 1, 1);
+                    ghostFence.rotation.y = -angle;
+                    ghostFence.position.x = (fenceStartPoint.x + currentEnd.x) / 2;
+                    ghostFence.position.z = (fenceStartPoint.z + currentEnd.z) / 2;
+                }
+            }
+        }
+
+        function handleFenceDragEnd(e) {
+            if(!isFenceBuildingMode || !isDraggingFence || !ghostFence) return;
+            
+            const length = ghostFence.scale.x;
+            if(length > 0.1) {
+                const geo = createFenceGeometry(length);
+                const mat = getMaterialByName('Solid', 0x8B4513); 
+                const fence = new THREE.Mesh(geo, mat);
+                
+                fence.position.copy(ghostFence.position);
+                fence.position.y = 0; // Reset to ground
+                fence.rotation.copy(ghostFence.rotation);
+                
+                fence.name = getNextObjectName('Fence');
+                fence.userData.type = 'Fence';
+                fence.userData.originalColor = 0x8B4513;
+                fence.userData.textureName = 'Solid';
+                
+                scene.add(fence); objects.push(fence); collidableObjects.push(fence);
+            }
+            
+            scene.remove(ghostFence); ghostFence = null; isDraggingFence = false;
+        }
+
+
+        // Floor Drag
+        function toggleFloorBuildMode() {
+            isFloorBuildingMode = !isFloorBuildingMode;
+            if(isFloorBuildingMode) {
+                if(isWallBuildingMode) toggleWallBuildMode();
+                if(isStampMode) toggleStampMode();
+                if(isFenceBuildingMode) toggleFenceBuildMode();
+
+                setSelectedObject(null);
+                toolFloorDragButton.classList.add('active-tool');
+                controls.enabled = false; 
+                document.body.style.cursor = 'crosshair';
+            } else {
+                toolFloorDragButton.classList.remove('active-tool');
+                controls.enabled = true;
+                document.body.style.cursor = 'default';
+                if(ghostFloor) { scene.remove(ghostFloor); ghostFloor = null; }
+                isDraggingFloor = false;
+            }
+            updateUIControls();
+        }
+
+        function handleFloorDragStart(e) {
+            if(!isFloorBuildingMode || currentMode !== 'Edit') return;
+            mouse.x = (e.offsetX / container.clientWidth) * 2 - 1; mouse.y = -(e.offsetY / container.clientHeight) * 2 + 1;
+            raycaster.setFromCamera(mouse, camera);
+            const intersects = raycaster.intersectObjects(collidableObjects.filter(o => o.name === "Ground Plane"), false);
+            if(intersects.length > 0) {
+                isDraggingFloor = true;
+                const point = intersects[0].point;
+                floorStartPoint.set(applySnapToVal(point.x), 0.1, applySnapToVal(point.z));
+                const geo = new THREE.BoxGeometry(1, 0.2, 1); 
+                const mat = new THREE.MeshBasicMaterial({ color: 0x0000ff, transparent: true, opacity: 0.5 });
+                ghostFloor = new THREE.Mesh(geo, mat);
+                ghostFloor.position.copy(floorStartPoint);
+                scene.add(ghostFloor);
+            }
+        }
+
+        function handleFloorDragMove(e) {
+            if(!isFloorBuildingMode || !isDraggingFloor || !ghostFloor) return;
+            mouse.x = (e.offsetX / container.clientWidth) * 2 - 1; mouse.y = -(e.offsetY / container.clientHeight) * 2 + 1;
+            raycaster.setFromCamera(mouse, camera);
+            const intersects = raycaster.intersectObjects(collidableObjects.filter(o => o.name === "Ground Plane"), false);
+            if(intersects.length > 0) {
+                const point = intersects[0].point;
+                const currentEnd = new THREE.Vector3(applySnapToVal(point.x), 0.1, applySnapToVal(point.z));
+                const width = Math.abs(currentEnd.x - floorStartPoint.x);
+                const depth = Math.abs(currentEnd.z - floorStartPoint.z);
+                const w = Math.max(0.2, width);
+                const d = Math.max(0.2, depth);
+                ghostFloor.scale.set(w, 1, d);
+                ghostFloor.position.x = (floorStartPoint.x + currentEnd.x) / 2;
+                ghostFloor.position.z = (floorStartPoint.z + currentEnd.z) / 2;
+            }
+        }
+
+        function handleFloorDragEnd(e) {
+            if(!isFloorBuildingMode || !isDraggingFloor || !ghostFloor) return;
+            const geo = new THREE.BoxGeometry(1, 1, 1);
+            const mat = getMaterialByName('Solid', 0x999999); 
+            const floor = new THREE.Mesh(geo, mat);
+            floor.position.copy(ghostFloor.position);
+            floor.scale.set(ghostFloor.scale.x, 0.2, ghostFloor.scale.z); 
+            floor.name = getNextObjectName('Floor');
+            floor.userData.type = 'Floor';
+            floor.userData.originalColor = 0x999999;
+            floor.userData.textureName = 'Solid';
+            scene.add(floor); objects.push(floor); collidableObjects.push(floor);
+            scene.remove(ghostFloor); ghostFloor = null; isDraggingFloor = false;
+        }
+        
+        // --- Geometry & Object Config ---
+
+        // Centralized configuration for object creation
+        function getObjectConfig(type) {
+            let geometry;
+            let color = 0xff0000;
+            let scale = new THREE.Vector3(5,5,5);
+            let position = new THREE.Vector3(0,5,0);
+            let textureName = 'Solid';
+
+            switch(type) {
+                case 'Cuboid': geometry = new THREE.BoxGeometry(1,1,1); break;
+                case 'Sphere': geometry = new THREE.SphereGeometry(0.5,32,32); break;
+                case 'Cylinder': geometry = new THREE.CylinderGeometry(0.5,0.5,1,32); break;
+                case 'Torus': geometry = new THREE.TorusGeometry(0.5,0.2,16,100); break;
+                case 'Cone': geometry = new THREE.ConeGeometry(0.5,1,32); break;
+                case 'Plane': geometry = new THREE.PlaneGeometry(1,1); break;
+                case 'Room': 
+                    geometry = createRoomGeometry(); scale.set(1,1,1); position.set(0,0,0); color = 0xeeeecc; break;
+                case 'Wall':
+                    geometry = new THREE.BoxGeometry(1,1,1); scale.set(5,4,0.5); position.y = 2; color = 0xdddddd; break;
+                case 'Rack':
+                    geometry = createRackGeometry(); scale.set(1,1,1); position.y = 0; color = 0x555555; break;
+                case 'Mannequin':
+                    geometry = createMannequinGeometry(); scale.set(1,1,1); position.y = 0; color = 0xffddaa; break;
+                case 'Counter':
+                    geometry = new THREE.BoxGeometry(1,1,1); scale.set(3,1.2,1); position.y = 0.6; color = 0x8B4513; break;
+                default: 
+                    // Fallback
+                    geometry = new THREE.BoxGeometry(1,1,1); 
+            }
+            return { geometry, scale, position, color, textureName };
+        }
+
+        function createHollowGeometry(width, height, depth, thickness) {
+            const w = width; const h = height; const d = depth; const t = thickness;
+            if (w < 2*t || h < 2*t || d < 2*t) {
+                showMessageBox('Action Failed', 'Object too small to hollow.', 3000);
+                return new THREE.BoxGeometry(w, h, d);
+            }
+            const geoms = [];
+            const floor = new THREE.BoxGeometry(w, t, d); floor.translate(0, -h/2 + t/2, 0); geoms.push(floor);
+            const ceil = new THREE.BoxGeometry(w, t, d); ceil.translate(0, h/2 - t/2, 0); geoms.push(ceil);
+            const front = new THREE.BoxGeometry(w, h - 2*t, t); front.translate(0, 0, d/2 - t/2); geoms.push(front);
+            const back = new THREE.BoxGeometry(w, h - 2*t, t); back.translate(0, 0, -d/2 + t/2); geoms.push(back);
+            const left = new THREE.BoxGeometry(t, h - 2*t, d - 2*t); left.translate(-w/2 + t/2, 0, 0); geoms.push(left);
+            const right = new THREE.BoxGeometry(t, h - 2*t, d - 2*t); right.translate(w/2 - t/2, 0, 0); geoms.push(right);
+            return BufferGeometryUtils.mergeBufferGeometries(geoms);
+        }
+
+        function createHollowRoomWithDoorGeo(width, height, depth, thickness) {
+            const w = width; const h = height; const d = depth; const t = thickness;
+            const doorW = Math.min(w * 0.4, 6); const doorH = Math.min(h * 0.7, 7);
+            const geoms = [];
+            const floor = new THREE.BoxGeometry(w, t, d); floor.translate(0, -h/2 + t/2, 0); geoms.push(floor);
+            const ceil = new THREE.BoxGeometry(w, t, d); ceil.translate(0, h/2 - t/2, 0); geoms.push(ceil);
+            const back = new THREE.BoxGeometry(w, h - 2*t, t); back.translate(0, 0, -d/2 + t/2); geoms.push(back);
+            const sidePanelW = (w - doorW) / 2;
+            const fLeft = new THREE.BoxGeometry(sidePanelW, h - 2*t, t); fLeft.translate(-(w/2 - sidePanelW/2), 0, d/2 - t/2); geoms.push(fLeft);
+            const fRight = new THREE.BoxGeometry(sidePanelW, h - 2*t, t); fRight.translate((w/2 - sidePanelW/2), 0, d/2 - t/2); geoms.push(fRight);
+            const headerH = (h - 2*t) - doorH; 
+            if (headerH > 0) {
+                const fHead = new THREE.BoxGeometry(doorW, headerH, t);
+                fHead.translate(0, (h - 2*t)/2 - headerH/2, d/2 - t/2);
+                geoms.push(fHead);
+            }
+            const left = new THREE.BoxGeometry(t, h - 2*t, d - 2*t); left.translate(-w/2 + t/2, 0, 0); geoms.push(left);
+            const right = new THREE.BoxGeometry(t, h - 2*t, d - 2*t); right.translate(w/2 - t/2, 0, 0); geoms.push(right);
+            return BufferGeometryUtils.mergeBufferGeometries(geoms);
+        }
+
+        function createWallWithDoorGeo(width, height, depth) {
+            const w = width; const h = height; const d = depth;
+            const doorW = Math.min(w * 0.4, 4); const doorH = Math.min(h * 0.8, 6);
+            const geoms = [];
+            const sideW = (w - doorW) / 2;
+            const left = new THREE.BoxGeometry(sideW, h, d); left.translate(-(w/2 - sideW/2), 0, 0); geoms.push(left);
+            const right = new THREE.BoxGeometry(sideW, h, d); right.translate((w/2 - sideW/2), 0, 0); geoms.push(right);
+            const headerH = h - doorH;
+            if (headerH > 0) {
+                const head = new THREE.BoxGeometry(doorW, headerH, d); head.translate(0, h/2 - headerH/2, 0); geoms.push(head);
+            }
+            return BufferGeometryUtils.mergeBufferGeometries(geoms);
+        }
+
+        // Window Cutter Logic
+        function createHollowRoomWithWindowGeo(width, height, depth, thickness) {
+            const w = width; const h = height; const d = depth; const t = thickness;
+            // Window dims: ~40% of wall
+            const winW = w * 0.4; 
+            const winH = h * 0.4;
+            const sillH = (h - 2*t - winH) / 2; // Space below window (inside walls)
+            const headH = sillH; // Space above window
+
+            const geoms = [];
+            const floor = new THREE.BoxGeometry(w, t, d); floor.translate(0, -h/2 + t/2, 0); geoms.push(floor);
+            const ceil = new THREE.BoxGeometry(w, t, d); ceil.translate(0, h/2 - t/2, 0); geoms.push(ceil);
+            const back = new THREE.BoxGeometry(w, h - 2*t, t); back.translate(0, 0, -d/2 + t/2); geoms.push(back);
+            
+            // Front Wall (4 pieces for Window)
+            const sideW = (w - winW) / 2;
+            
+            // Left
+            const fLeft = new THREE.BoxGeometry(sideW, h - 2*t, t); 
+            fLeft.translate(-(w/2 - sideW/2), 0, d/2 - t/2); 
+            geoms.push(fLeft);
+            // Right
+            const fRight = new THREE.BoxGeometry(sideW, h - 2*t, t); 
+            fRight.translate((w/2 - sideW/2), 0, d/2 - t/2); 
+            geoms.push(fRight);
+            // Top (Header)
+            const fTop = new THREE.BoxGeometry(winW, headH, t);
+            // y = top of wall space - half height. Wall top is (h-2t)/2.
+            fTop.translate(0, (h - 2*t)/2 - headH/2, d/2 - t/2);
+            geoms.push(fTop);
+            // Bottom (Sill)
+            const fBot = new THREE.BoxGeometry(winW, sillH, t);
+            // y = bottom of wall space + half height. Wall bot is -(h-2t)/2.
+            fBot.translate(0, -(h - 2*t)/2 + sillH/2, d/2 - t/2);
+            geoms.push(fBot);
+
+            const left = new THREE.BoxGeometry(t, h - 2*t, d - 2*t); left.translate(-w/2 + t/2, 0, 0); geoms.push(left);
+            const right = new THREE.BoxGeometry(t, h - 2*t, d - 2*t); right.translate(w/2 - t/2, 0, 0); geoms.push(right);
+            return BufferGeometryUtils.mergeBufferGeometries(geoms);
+        }
+
+        function createWallWithWindowGeo(width, height, depth) {
+            const w = width; const h = height; const d = depth;
+            const winW = w * 0.5;
+            const winH = h * 0.4;
+            const sideW = (w - winW) / 2;
+            const sillH = (h - winH) / 2;
+            const headH = sillH;
+
+            const geoms = [];
+            // Left
+            const left = new THREE.BoxGeometry(sideW, h, d); left.translate(-(w/2 - sideW/2), 0, 0); geoms.push(left);
+            // Right
+            const right = new THREE.BoxGeometry(sideW, h, d); right.translate((w/2 - sideW/2), 0, 0); geoms.push(right);
+            // Top
+            const top = new THREE.BoxGeometry(winW, headH, d); top.translate(0, h/2 - headH/2, 0); geoms.push(top);
+            // Bottom
+            const bot = new THREE.BoxGeometry(winW, sillH, d); bot.translate(0, -h/2 + sillH/2, 0); geoms.push(bot);
+
+            return BufferGeometryUtils.mergeBufferGeometries(geoms);
+        }
+
+        function cutWindowInSelection() {
+            if (!selectedObject) return;
+            selectedObject.updateMatrixWorld();
+            const bbox = new THREE.Box3().setFromObject(selectedObject);
+            const size = new THREE.Vector3(); bbox.getSize(size);
+            let newGeo;
+            if (selectedObject.userData.type === "RoomShell") {
+                const thickness = 1.0; 
+                newGeo = createHollowRoomWithWindowGeo(size.x, size.y, size.z, thickness);
+                showMessageBox("Window Cut", "Added window to room front.", 2000);
+            } else {
+                newGeo = createWallWithWindowGeo(size.x, size.y, size.z);
+                showMessageBox("Window Cut", "Converted block to window frame.", 2000);
+            }
+            const newMesh = new THREE.Mesh(newGeo, selectedObject.material);
+            newMesh.position.copy(selectedObject.position);
+            newMesh.rotation.copy(selectedObject.rotation);
+            newMesh.scale.set(1, 1, 1); 
+            newMesh.name = selectedObject.name + " (Window)";
+            newMesh.userData = { ...selectedObject.userData };
+            const parent = selectedObject.parent;
+            parent.remove(selectedObject); parent.add(newMesh);
+            objects = objects.filter(o => o.uuid !== selectedObject.uuid); objects.push(newMesh);
+            collidableObjects = collidableObjects.filter(o => o.uuid !== selectedObject.uuid); collidableObjects.push(newMesh);
+            setSelectedObject(newMesh);
+        }
+
+        function hollowSelectedObject() {
+            if (!selectedObject) return;
+            selectedObject.updateMatrixWorld();
+            const bbox = new THREE.Box3().setFromObject(selectedObject);
+            const size = new THREE.Vector3(); bbox.getSize(size);
+            const thickness = 1.0;
+            const newGeo = createHollowGeometry(size.x, size.y, size.z, thickness);
+            const newMesh = new THREE.Mesh(newGeo, selectedObject.material);
+            newMesh.position.copy(selectedObject.position);
+            newMesh.rotation.copy(selectedObject.rotation);
+            newMesh.scale.set(1, 1, 1);
+            newMesh.name = selectedObject.name + " (Hollow)";
+            newMesh.userData = { ...selectedObject.userData }; 
+            newMesh.userData.type = "RoomShell";
+            const parent = selectedObject.parent;
+            parent.remove(selectedObject); parent.add(newMesh);
+            objects = objects.filter(o => o.uuid !== selectedObject.uuid); objects.push(newMesh);
+            collidableObjects = collidableObjects.filter(o => o.uuid !== selectedObject.uuid); collidableObjects.push(newMesh);
+            setSelectedObject(newMesh);
+            showMessageBox("Object Hollowed", "Converted to Room Shell", 2000);
+        }
+
+        function cutDoorInSelection() {
+            if (!selectedObject) return;
+            selectedObject.updateMatrixWorld();
+            const bbox = new THREE.Box3().setFromObject(selectedObject);
+            const size = new THREE.Vector3(); bbox.getSize(size);
+            let newGeo;
+            if (selectedObject.userData.type === "RoomShell") {
+                const thickness = 1.0; 
+                newGeo = createHollowRoomWithDoorGeo(size.x, size.y, size.z, thickness);
+                showMessageBox("Door Cut", "Added door to room front.", 2000);
+            } else {
+                newGeo = createWallWithDoorGeo(size.x, size.y, size.z);
+                showMessageBox("Door Cut", "Converted block to door frame.", 2000);
+            }
+            const newMesh = new THREE.Mesh(newGeo, selectedObject.material);
+            newMesh.position.copy(selectedObject.position);
+            newMesh.rotation.copy(selectedObject.rotation);
+            newMesh.scale.set(1, 1, 1); 
+            newMesh.name = selectedObject.name + " (Door)";
+            newMesh.userData = { ...selectedObject.userData };
+            const parent = selectedObject.parent;
+            parent.remove(selectedObject); parent.add(newMesh);
+            objects = objects.filter(o => o.uuid !== selectedObject.uuid); objects.push(newMesh);
+            collidableObjects = collidableObjects.filter(o => o.uuid !== selectedObject.uuid); collidableObjects.push(newMesh);
+            setSelectedObject(newMesh);
+        }
+
+        function createRackGeometry() {
+            const poleGeo = new THREE.CylinderGeometry(0.1, 0.1, 3);
+            const railGeo = new THREE.CylinderGeometry(0.1, 0.1, 4);
+            poleGeo.translate(-1.8, 1.5, 0); 
+            const rightPoleGeo = poleGeo.clone(); rightPoleGeo.translate(3.6, 0, 0);
+            railGeo.rotation.z = Math.PI / 2; railGeo.translate(0, 3, 0);
+            return BufferGeometryUtils.mergeBufferGeometries([poleGeo, rightPoleGeo, railGeo]);
+        }
+
+        function createMannequinGeometry() {
+            const baseGeo = new THREE.CylinderGeometry(0.4, 0.4, 0.2, 16); baseGeo.translate(0, 0.1, 0);
+            const poleGeo = new THREE.CylinderGeometry(0.1, 0.1, 2, 8); poleGeo.translate(0, 1.1, 0);
+            const bodyGeo = new THREE.CylinderGeometry(0.4, 0.3, 1.5, 12); bodyGeo.translate(0, 2.7, 0);
+            const headGeo = new THREE.SphereGeometry(0.3, 16, 16); headGeo.translate(0, 3.7, 0);
+            return BufferGeometryUtils.mergeBufferGeometries([baseGeo, poleGeo, bodyGeo, headGeo]);
+        }
+
+        function createRoomGeometry() {
+            const wallT = 1; const W = 20; const D = 20; const H = 10;
+            const doorW = 6; const doorH = 7; const winW = 8; const winH = 4; const winY = 4;
+            const geoms = [];
+            const back = new THREE.BoxGeometry(W, H, wallT); back.translate(0, H/2, -D/2 + wallT/2); geoms.push(back);
+            const sidePanelW = (W - doorW) / 2;
+            const fLeft = new THREE.BoxGeometry(sidePanelW, H, wallT); fLeft.translate(-(W/2 - sidePanelW/2), H/2, D/2 - wallT/2); geoms.push(fLeft);
+            const fRight = new THREE.BoxGeometry(sidePanelW, H, wallT); fRight.translate((W/2 - sidePanelW/2), H/2, D/2 - wallT/2); geoms.push(fRight);
+            const fHead = new THREE.BoxGeometry(doorW, H - doorH, wallT); fHead.translate(0, doorH + (H - doorH)/2, D/2 - wallT/2); geoms.push(fHead);
+            const createSideWall = (xOffset) => {
+                const bottom = new THREE.BoxGeometry(wallT, winY - winH/2, D);
+                bottom.translate(xOffset, (winY - winH/2)/2, 0); geoms.push(bottom);
+                const topH = H - (winY + winH/2);
+                const top = new THREE.BoxGeometry(wallT, topH, D);
+                top.translate(xOffset, H - topH/2, 0); geoms.push(top);
+                const pillarD = (D - winW) / 2;
+                const pBack = new THREE.BoxGeometry(wallT, winH, pillarD);
+                pBack.translate(xOffset, winY, -D/2 + pillarD/2); geoms.push(pBack);
+                const pFront = new THREE.BoxGeometry(wallT, winH, pillarD);
+                pFront.translate(xOffset, winY, D/2 - pillarD/2); geoms.push(pFront);
+            };
+            createSideWall(-W/2 + wallT/2); createSideWall(W/2 - wallT/2);
+            return BufferGeometryUtils.mergeBufferGeometries(geoms);
+        }
+        
+        function getNextObjectName(type) {
+            let count = 0;
+            objects.forEach(obj => {
+                if (obj.name.startsWith(type + ' #')) {
+                    count++;
+                }
+            });
+            return `${type} #${count + 1}`;
+        }
+
+        // createObject now simply uses the configuration function
+        function createObject(type) {
+            const config = getObjectConfig(type);
+            const name = getNextObjectName(type);
+
+            const material = getMaterialByName(config.textureName, config.color);
+            const mesh = new THREE.Mesh(config.geometry, material);
+            mesh.position.copy(config.position);
+            mesh.scale.copy(config.scale);
+            mesh.name = name;
+            mesh.userData.type = type;
+            mesh.userData.originalColor = config.color;
+            mesh.userData.textureName = config.textureName;
+
+            scene.add(mesh);
+            objects.push(mesh);
+            collidableObjects.push(mesh);
+            
+            // If in Place Mode, we return it to handle manual placement, otherwise auto-select
+            if (!isStampMode) {
+                populateObjectSelects();
+                setSelectedObject(mesh);
+            }
+            return mesh;
+        }
+        
+        // --- Geometry Functions ---
+        function createStairGeometry(width, height, depth) {
+            const stepsCount = Math.max(4, Math.round(height * 2)); 
+            const stepHeight = height / stepsCount;
+            const stepDepth = depth / stepsCount;
+            const geoms = [];
+            
+            for(let i=0; i<stepsCount; i++) {
+                const h = (i + 1) * stepHeight;
+                const d = stepDepth;
+                const w = width;
+                
+                const step = new THREE.BoxGeometry(w, h, d);
+                // Center of geometry is (0,0,0), height h.
+                // We want bottom at -height/2.
+                // So Y center = -height/2 + h/2.
+                
+                // Z: starts at back or front?
+                // Let's start at front (-depth/2) and go back.
+                // Step i is at z = -depth/2 + stepDepth*i + stepDepth/2
+                
+                const y = -height/2 + h/2;
+                const z = -depth/2 + stepDepth * (i + 0.5);
+                
+                step.translate(0, y, z);
+                geoms.push(step);
+            }
+            
+            return BufferGeometryUtils.mergeBufferGeometries(geoms);
+        }
+
+        function generateStairsFromSelection() {
+            if (!selectedObject) return;
+            
+            selectedObject.updateMatrixWorld();
+            const bbox = new THREE.Box3().setFromObject(selectedObject);
+            const size = new THREE.Vector3();
+            bbox.getSize(size);
+            
+            // We generate geometry based on the bounding box size
+            // Note: If object was scaled, the geometry we generate should be size 1,1,1 and scaled?
+            // Or generate full size geometry and reset scale?
+            // Resetting scale is safer for complex shapes.
+            
+            const newGeo = createStairGeometry(size.x, size.y, size.z);
+            const newMesh = new THREE.Mesh(newGeo, selectedObject.material);
+            
+            newMesh.position.copy(selectedObject.position);
+            newMesh.rotation.copy(selectedObject.rotation);
+            newMesh.scale.set(1, 1, 1);
+            
+            newMesh.name = selectedObject.name + " (Stairs)";
+            newMesh.userData = { ...selectedObject.userData };
+            newMesh.userData.type = "Stairs";
+            
+            const parent = selectedObject.parent;
+            parent.remove(selectedObject);
+            parent.add(newMesh);
+            
+            objects = objects.filter(o => o.uuid !== selectedObject.uuid);
+            objects.push(newMesh);
+            collidableObjects = collidableObjects.filter(o => o.uuid !== selectedObject.uuid);
+            collidableObjects.push(newMesh);
+            
+            setSelectedObject(newMesh);
+            showMessageBox("Stairs Generated", "Converted block to stairs.", 2000);
+        }
+
+        // Init
+        function init() {
+            try {
+                // DOM Init
+                container = document.getElementById('canvas-container');
+                selectedIdSpan = document.getElementById('selected-object-id');
+                currentParentIdSpan = document.getElementById('current-parent-id');
+                selectionInstruction = document.getElementById('selection-instruction');
+                deselectObjectButton = document.getElementById('deselect-object-button');
+                inputPosX = document.getElementById('pos-x');
+                inputPosY = document.getElementById('pos-y');
+                inputPosZ = document.getElementById('pos-z');
+                inputRotX = document.getElementById('rot-x'); 
+                inputRotY = document.getElementById('rot-y'); 
+                inputRotZ = document.getElementById('rot-z'); 
+                inputScaleX = document.getElementById('scale-x');
+                inputScaleY = document.getElementById('scale-y');
+                inputScaleZ = document.getElementById('scale-z');
+                colorPicker = document.getElementById('color-picker');
+                deleteButton = document.getElementById('delete-object');
+                duplicateButton = document.getElementById('duplicate-object'); 
+                textureButtons = document.querySelectorAll('#texture-controls button');
+                shapeButtons = document.querySelectorAll('#shape-library-buttons button'); 
+                storeButtons = document.querySelectorAll('#store-kit-buttons button');
+                toggleModeButton = document.getElementById('toggle-view-mode');
+                resetViewButton = document.getElementById('reset-view-mode');
+                currentModeDisplay = document.getElementById('current-view-mode');
+                walkModeInstruction = document.getElementById('walk-mode-instruction');
+                exportGLTFButton = document.getElementById('export-gltf-button');
+                saveSceneButton = document.getElementById('save-scene-button');
+                loadSceneButton = document.getElementById('load-scene-button');
+                loadFileInput = document.getElementById('load-file-input');
+                popupToolbar = document.getElementById('popup-toolbar'); 
+                toggleSnapButton = document.getElementById('toggle-snap');
+                toolHollowButton = document.getElementById('tool-hollow'); 
+                toolDoorButton = document.getElementById('tool-door'); 
+                toolWindowButton = document.getElementById('tool-window'); 
+                toolWallDragButton = document.getElementById('tool-wall-drag'); 
+                toolFloorDragButton = document.getElementById('tool-floor-drag'); 
+                toolStampButton = document.getElementById('tool-stamp'); 
+                toolAutoRoofButton = document.getElementById('tool-auto-roof'); 
+                toolStairsButton = document.getElementById('tool-stairs'); // Init Stairs Button
+                toolFenceDragButton = document.getElementById('tool-fence-drag'); // Init Fence Drag Button
+                toolInstruction = document.getElementById('tool-instruction'); 
+                
+                scaleXUpButton = document.getElementById('scale-x-up');
+                scaleXDownButton = document.getElementById('scale-x-down');
+                scaleYUpButton = document.getElementById('scale-y-up');
+                scaleYDownButton = document.getElementById('scale-y-down');
+                scaleZUpButton = document.getElementById('scale-z-up');
+                scaleZDownButton = document.getElementById('scale-z-down');
+                rotationButtons = document.querySelectorAll('[data-axis][data-dir]');
+                toggleAnimationButton = document.getElementById('toggle-animation');
+                animationStatusDisplay = document.getElementById('animation-status');
+                animationTargetSelect = document.getElementById('animation-target-select'); 
+                parentTargetSelect = document.getElementById('parent-target-select'); 
+                setParentButton = document.getElementById('set-parent-button');
+                clearParentButton = document.getElementById('clear-parent-button');
+                moveForwardButton = document.getElementById('move-forward');
+                moveBackButton = document.getElementById('move-back');
+                moveLeftButton = document.getElementById('move-left');
+                moveRightButton = document.getElementById('move-right');
+                moveUpButton = document.getElementById('move-up');
+                moveDownButton = document.getElementById('move-down');
+                popForward = document.getElementById('pop-fwd');
+                popBack = document.getElementById('pop-back');
+                popLeft = document.getElementById('pop-left');
+                popRight = document.getElementById('pop-right');
+                popUp = document.getElementById('pop-up');
+                popDown = document.getElementById('pop-down');
+
+                scene = new THREE.Scene(); scene.background = new THREE.Color(0x738d8d);
+                clock = new THREE.Clock();
+                
+                camera = new THREE.PerspectiveCamera(75, container.clientWidth/container.clientHeight, 0.1, 1000);
+                camera.position.copy(DEFAULT_CAMERA_POSITION); camera.lookAt(DEFAULT_CONTROLS_TARGET);
+
+                renderer = new THREE.WebGLRenderer({ antialias: true });
+                renderer.setSize(container.clientWidth, container.clientHeight);
+                container.appendChild(renderer.domElement);
+
+                controls = new OrbitControls(camera, renderer.domElement);
+                controls.target.copy(DEFAULT_CONTROLS_TARGET); controls.enableDamping = true;
+
+                scene.add(new THREE.AmbientLight(0xffffff, 0.6));
+                const dl = new THREE.DirectionalLight(0xffffff, 0.8); dl.position.set(10,20,10); scene.add(dl);
+
+                const ground = new THREE.Mesh(
+                    new THREE.PlaneGeometry(GRID_SIZE*2, GRID_SIZE*2), 
+                    new THREE.MeshPhongMaterial({ color: 0x476047, side: THREE.DoubleSide })
+                );
+                ground.rotation.x = Math.PI/2; 
+                ground.position.y = -0.1; // Fix Z-fighting
+                ground.name = "Ground Plane"; scene.add(ground); collidableObjects.push(ground);
+
+                const grid = new THREE.GridHelper(GRID_SIZE*2, GRID_DIVISIONS, 0x000000, 0x000000);
+                grid.position.y = 0.01; scene.add(grid);
+
+                raycaster = new THREE.Raycaster();
+                createObject('Cuboid');
+
+                setupEvents();
+                animate();
+            } catch (e) {
+                console.error(e);
+                showMessageBox("Init Error", e.message, 10000);
+            }
+        }
+
+        function setupEvents() {
+            window.addEventListener('resize', () => {
+                camera.aspect = container.clientWidth/container.clientHeight; camera.updateProjectionMatrix();
+                renderer.setSize(container.clientWidth, container.clientHeight);
+            });
+            
+            // Standard Click Selection (Blocked if Building)
+            renderer.domElement.addEventListener('click', (e) => {
+                if(currentMode !== 'Edit' || isWallBuildingMode || isFloorBuildingMode || isStampMode || isFenceBuildingMode) return;
+                mouse.x = (e.offsetX / container.clientWidth)*2-1; mouse.y = -(e.offsetY / container.clientHeight)*2+1;
+                raycaster.setFromCamera(mouse, camera);
+                const intersects = raycaster.intersectObjects(objects.filter(o => o.name !== "Ground Plane"), false);
+                setSelectedObject(intersects.length > 0 ? intersects[0].object : null);
+            });
+
+            // Drag Building Listeners
+            renderer.domElement.addEventListener('mousedown', (e) => {
+                if(isWallBuildingMode) handleWallDragStart(e);
+                else if(isFloorBuildingMode) handleFloorDragStart(e);
+                else if(isFenceBuildingMode) handleFenceDragStart(e);
+            });
+            renderer.domElement.addEventListener('mousemove', (e) => {
+                if(isWallBuildingMode) handleWallDragMove(e);
+                else if(isFloorBuildingMode) handleFloorDragMove(e);
+                else if(isFenceBuildingMode) handleFenceDragMove(e);
+                else if(isStampMode) handleStampMouseMove(e);
+            });
+            renderer.domElement.addEventListener('mouseup', (e) => {
+                if(isWallBuildingMode) handleWallDragEnd(e);
+                else if(isFloorBuildingMode) handleFloorDragEnd(e);
+                else if(isFenceBuildingMode) handleFenceDragEnd(e);
+                else if(isStampMode) handleStampClick(e);
+            });
+
+            // Add Key Listener for Escape and R
+            document.addEventListener('keydown', (e) => {
+                if(e.key === 'Escape') {
+                    clearAllTools();
+                    if(selectedObject) setSelectedObject(null);
+                }
+                if(e.key.toLowerCase() === 'r' && isStampMode && stampGhost) {
+                    stampGhost.rotation.y += Math.PI / 2;
+                }
+            });
+
+            // UI Listeners
+            // Wrap buttons to handle Place Mode redirection
+            const handleShapeClick = (shapeType) => {
+                if(isStampMode) {
+                    setStampGhost(shapeType);
+                } else {
+                    createObject(shapeType);
+                }
+            };
+
+            shapeButtons.forEach(b => b.addEventListener('click', () => handleShapeClick(b.dataset.shape)));
+            storeButtons.forEach(b => b.addEventListener('click', () => handleShapeClick(b.dataset.shape)));
+
+            textureButtons.forEach(b => b.addEventListener('click', () => {
+                currentTextureName = b.dataset.texture;
+                updateTextureButtonStyles(currentTextureName);
+                if(selectedObject) changeObjectTexture(selectedObject, currentTextureName);
+            }));
+            
+            toggleSnapButton.addEventListener('click', () => {
+                isSnapEnabled = !isSnapEnabled;
+                toggleSnapButton.textContent = isSnapEnabled ? "SNAP TO GRID: ON" : "SNAP TO GRID: OFF";
+                toggleSnapButton.classList.toggle('bg-green-400', isSnapEnabled);
+            });
+
+            // Standard Controls
+            deleteButton.addEventListener('click', () => {
+                if(!selectedObject) return;
+                selectedObject.parent.remove(selectedObject);
+                objects = objects.filter(o => o.uuid !== selectedObject.uuid);
+                if(animatedObject?.uuid === selectedObject.uuid) { animatedObject = null; isAnimating = false; }
+                setSelectedObject(null); populateObjectSelects();
+            });
+
+            duplicateButton.addEventListener('click', () => {
+                if(!selectedObject) return;
+                const type = selectedObject.userData.type;
+                const newObj = createObject(type); 
+                // Fix for empty object array edge case - logic differs slightly as createObject returns obj now
+                if(newObj) {
+                    newObj.position.copy(selectedObject.position).add(new THREE.Vector3(5,0,5));
+                    newObj.rotation.copy(selectedObject.rotation);
+                    newObj.scale.copy(selectedObject.scale);
+                    changeObjectTexture(newObj, selectedObject.userData.textureName);
+                }
+            });
+
+            toolHollowButton.addEventListener('click', hollowSelectedObject); 
+            toolDoorButton.addEventListener('click', cutDoorInSelection); 
+            toolWindowButton.addEventListener('click', cutWindowInSelection); 
+            toolAutoRoofButton.addEventListener('click', addRoofToSelection); 
+            toolStairsButton.addEventListener('click', generateStairsFromSelection); // Bind Stairs Tool
+            toolWallDragButton.addEventListener('click', toggleWallBuildMode); 
+            toolFloorDragButton.addEventListener('click', toggleFloorBuildMode); 
+            toolStampButton.addEventListener('click', toggleStampMode); 
+            toolFenceDragButton.addEventListener('click', toggleFenceBuildMode); // Bind Fence Tool
+            
+            saveSceneButton.addEventListener('click', saveSceneToJSON);
+            loadSceneButton.addEventListener('click', () => loadFileInput.click());
+            loadFileInput.addEventListener('change', (e) => {
+                if(e.target.files.length > 0) loadSceneFromJSON(e.target.files[0]);
+            });
+
+            // Inputs
+            ['x','y','z'].forEach(axis => {
+                document.getElementById(`pos-${axis}`).addEventListener('change', (e) => {
+                    if(!selectedObject) return;
+                    let val = parseFloat(e.target.value);
+                    if(isSnapEnabled && axis !== 'scale') val = Math.round(val);
+                    selectedObject.position[axis] = val;
+                    if(axis === 'y' && selectedObject.parent === scene && val < selectedObject.scale.y*0.5) {
+                        selectedObject.position.y = selectedObject.scale.y*0.5;
+                        e.target.value = selectedObject.position.y;
+                    }
+                    if(selectionHelper) selectionHelper.update();
+                });
+                document.getElementById(`scale-${axis}`).addEventListener('change', (e) => {
+                    if(!selectedObject) return;
+                    selectedObject.scale[axis] = Math.max(0.1, parseFloat(e.target.value));
+                    if(selectionHelper) selectionHelper.update();
+                });
+                document.getElementById(`rot-${axis}`).addEventListener('change', (e) => {
+                    if(!selectedObject) return;
+                    selectedObject.rotation[axis] = toRadians(parseFloat(e.target.value));
+                    if(selectionHelper) selectionHelper.update();
+                });
+            });
+
+            // Buttons
+            rotationButtons.forEach(b => b.addEventListener('click', () => {
+                if(!selectedObject) return;
+                const axis = b.dataset.axis;
+                const dir = b.dataset.dir === 'up' ? 1 : -1;
+                selectedObject.rotation[axis] += toRadians(ROTATION_STEP * dir);
+                updateUIControls(); if(selectionHelper) selectionHelper.update();
+            }));
+
+            // Move
+            const move = (x,y,z) => {
+                if(!selectedObject) return;
+                selectedObject.position.add(new THREE.Vector3(x,y,z));
+                if(isSnapEnabled) {
+                    selectedObject.position.x = Math.round(selectedObject.position.x);
+                    selectedObject.position.y = Math.round(selectedObject.position.y);
+                    selectedObject.position.z = Math.round(selectedObject.position.z);
+                }
+                updateUIControls(); if(selectionHelper) selectionHelper.update();
+            }
+            
+            moveForwardButton.addEventListener('click', () => move(0,0,-MOVE_STEP));
+            moveBackButton.addEventListener('click', () => move(0,0,MOVE_STEP));
+            moveLeftButton.addEventListener('click', () => move(-MOVE_STEP,0,0));
+            moveRightButton.addEventListener('click', () => move(MOVE_STEP,0,0));
+            moveUpButton.addEventListener('click', () => move(0,MOVE_STEP,0));
+            moveDownButton.addEventListener('click', () => move(0,-MOVE_STEP,0));
+
+            popForward.addEventListener('click', () => move(0,0,-MOVE_STEP));
+            popBack.addEventListener('click', () => move(0,0,MOVE_STEP));
+            popLeft.addEventListener('click', () => move(-MOVE_STEP,0,0));
+            popRight.addEventListener('click', () => move(MOVE_STEP,0,0));
+            popUp.addEventListener('click', () => move(0,MOVE_STEP,0));
+            popDown.addEventListener('click', () => move(0,-MOVE_STEP,0));
+
+            // Misc
+            document.getElementById('deselect-object-button').addEventListener('click', () => setSelectedObject(null));
+            toggleModeButton.addEventListener('click', toggleViewMode);
+            resetViewButton.addEventListener('click', resetCameraView);
+            exportGLTFButton.addEventListener('click', () => { new GLTFExporter().parse(scene, (res) => {
+                const link = document.createElement('a'); link.style.display='none'; document.body.appendChild(link);
+                link.href = URL.createObjectURL(new Blob([JSON.stringify(res,null,2)], {type:'text/plain'}));
+                link.download='scene.gltf'; link.click();
+            }, {binary:false}); });
+
+            // Walk Keys
+            document.addEventListener('keydown', (e) => keyState[e.key.toLowerCase()] = true);
+            document.addEventListener('keyup', (e) => keyState[e.key.toLowerCase()] = false);
+            document.addEventListener('pointerlockchange', () => {
+                isLooking = (document.pointerLockElement === renderer.domElement);
+                if(isLooking) document.addEventListener('mousemove', onMouseMove);
+                else document.removeEventListener('mousemove', onMouseMove);
+            });
+            renderer.domElement.addEventListener('click', () => { if(currentMode === 'Walk') renderer.domElement.requestPointerLock(); });
+        }
+
+        function onMouseMove(e) {
+            camera.rotation.y -= e.movementX * LOOK_SENSITIVITY;
+            camera.rotation.x = Math.max(-1.5, Math.min(1.5, camera.rotation.x - e.movementY * LOOK_SENSITIVITY));
+        }
+
+        function animate() {
+            requestAnimationFrame(animate);
+            const delta = clock.getDelta();
+
+            if (currentMode === 'Edit') controls.update();
+            else {
+                velocity.x -= velocity.x * 10 * delta; velocity.z -= velocity.z * 10 * delta;
+                if (keyState['w']) velocity.z -= MOVE_SPEED * delta;
+                if (keyState['s']) velocity.z += MOVE_SPEED * delta;
+                if (keyState['a']) velocity.x -= MOVE_SPEED * delta;
+                if (keyState['d']) velocity.x += MOVE_SPEED * delta;
+                camera.translateZ(velocity.z * delta); camera.translateX(velocity.x * delta);
+                camera.position.y = CAMERA_HEIGHT;
+            }
+
+            if(selectedObject) {
+                if(selectionHelper) selectionHelper.update();
+                updatePopupPosition();
+            }
+
+            scene.updateMatrixWorld(true);
+            renderer.render(scene, camera);
+        }
+
+        // --- Auto Roof Tool Logic ---
+        function addRoofToSelection() {
+            if (!selectedObject) return;
+            
+            // Get dimensions
+            selectedObject.updateMatrixWorld();
+            const bbox = new THREE.Box3().setFromObject(selectedObject);
+            const size = new THREE.Vector3();
+            bbox.getSize(size);
+            const center = new THREE.Vector3();
+            bbox.getCenter(center);
+            
+            // Determine orientation (ridge along longest side)
+            const isDepthLonger = size.z > size.x;
+            
+            // Triangle Shape for Extrusion
+            const shape = new THREE.Shape();
+            // Assuming base width 1, center at 0
+            shape.moveTo(-0.5, 0);
+            shape.lineTo(0.5, 0);
+            shape.lineTo(0, 0.5); // Height ratio 0.5
+            shape.lineTo(-0.5, 0);
+            
+            const extrudeSettings = {
+                steps: 1,
+                depth: 1,
+                bevelEnabled: false
+            };
+            
+            const geo = new THREE.ExtrudeGeometry(shape, extrudeSettings);
+            geo.center(); // Center geometry
+            
+            const mat = getMaterialByName('Solid', 0x8b3a3a); // Roof Red
+            const roof = new THREE.Mesh(geo, mat);
+            
+            if (isDepthLonger) {
+                // Ridge runs along Z. Triangle face is in XY plane.
+                // Scale X to match building Width.
+                // Scale Y to match Roof Height (e.g. half width).
+                // Scale Z to match building Depth.
+                roof.scale.set(size.x, size.x * 0.5, size.z);
+            } else {
+                // Ridge runs along X. Rotate mesh 90 deg Y.
+                roof.rotation.y = Math.PI / 2;
+                // Now Z axis of mesh is World X.
+                // Mesh Z scale (extrusion) needs to match Building Width (X).
+                // Mesh X scale (triangle base) needs to match Building Depth (Z).
+                // Height based on narrow side (Z)
+                roof.scale.set(size.z, size.z * 0.5, size.x);
+            }
+            
+            // Position on top
+            // Center Y of geo is 0. Height extends from -0.25 to 0.25 (total 0.5 relative).
+            // Actual height in world is scale.y * 0.5.
+            // Center needs to be raised by half actual height from the top surface?
+            // No, the geo center is 0. The bottom of the geo is at -0.25 relative.
+            // World bottom of roof = pos.y - (0.25 * scale.y).
+            // We want World bottom = bbox.max.y.
+            // So pos.y = bbox.max.y + (0.25 * scale.y).
+            
+            roof.position.set(center.x, bbox.max.y + (0.25 * roof.scale.y), center.z);
+            
+            roof.name = getNextObjectName('Roof');
+            roof.userData.type = 'Roof';
+            roof.userData.originalColor = 0x8b3a3a;
+            roof.userData.textureName = 'Solid';
+            
+            scene.add(roof);
+            objects.push(roof);
+            collidableObjects.push(roof);
+            setSelectedObject(roof);
+            showMessageBox("Roof Added", "Generated Gable Roof", 2000);
+        }
+
+        window.onload = init;
+    </script>
+</body>
+</html>
+    
+  </body>
+  
+</html>
